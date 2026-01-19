@@ -28,6 +28,80 @@ class PresupuestoService
     }
 
     /**
+     * NUEVA FUNCIÓN: Duplicar un presupuesto existente
+     * Crea una copia exacta con nueva fecha
+     */
+    public function duplicar(int $idBase): int
+    {
+        // Obtener el presupuesto original completo
+        $detalle = $this->presupuestoRepo->obtenerDetalleCompleto($idBase);
+        
+        if (!$detalle) {
+            throw new \InvalidArgumentException('Presupuesto base no encontrado.');
+        }
+
+        $presBase = $detalle['presupuesto'];
+        $itemsBase = $detalle['items'];
+        $impuestosBase = $detalle['impuestos'];
+
+        // Crear nuevo cliente basado en el original
+        $clienteId = $this->clienteRepo->crear([
+            'nombre'           => $presBase['cliente'],
+            'cuit_cuil'        => $presBase['cuit_cuil'] ?? null,
+            'condicion_iva'    => $presBase['condicion_iva'] ?? null,
+            'domicilio_fiscal' => $presBase['domicilio_fiscal'] ?? null,
+            'telefono'         => $presBase['telefono'] ?? null,
+            'email'            => $presBase['email'] ?? null,
+            'pais'             => $presBase['pais'] ?? 'Argentina',
+        ]);
+
+        // Preparar datos del nuevo presupuesto
+        $nuevoPresupuesto = [
+            'cliente'         => $presBase['cliente'],
+            'cliente_id'      => $clienteId,
+            'fecha'           => date('Y-m-d'), // Fecha actual
+            'fecha_caducidad' => null,
+            'moneda'          => $presBase['moneda'],
+            'pais'            => $presBase['pais'],
+            'total'           => $presBase['total'],
+            'impuestos_total' => $presBase['impuestos_total'],
+            'nota'            => $presBase['nota'],
+            'terminos'        => $presBase['terminos'],
+        ];
+
+        // Copiar items
+        $nuevosItems = [];
+        foreach ($itemsBase as $item) {
+            $nuevosItems[] = [
+                'orden'          => (int)$item['orden'],
+                'cantidad'       => (int)$item['cantidad'],
+                'detalle'        => $item['detalle'],
+                'precio_unitario'=> (float)$item['precio_unitario'],
+                'subtotal'       => (float)$item['subtotal'],
+                'imagen_url'     => $item['imagen_url'],
+                'observaciones'  => $item['observaciones'],
+            ];
+        }
+
+        // Copiar impuestos
+        $nuevosImpuestos = [];
+        foreach ($impuestosBase as $imp) {
+            $nuevosImpuestos[] = [
+                'nombre'     => $imp['nombre'],
+                'porcentaje' => (float)$imp['porcentaje'],
+                'monto'      => (float)$imp['monto'],
+            ];
+        }
+
+        // Crear el nuevo presupuesto
+        return $this->presupuestoRepo->crearConItemsEImpuestos(
+            $nuevoPresupuesto,
+            $nuevosItems,
+            $nuevosImpuestos
+        );
+    }
+
+    /**
      * Forma "vieja" (la que usa hoy tu index.php):
      * {
      *   cliente: "Nombre",
@@ -106,8 +180,8 @@ class PresupuestoService
             'pais'            => $pais,
             'total'           => $totalFinal,
             'impuestos_total' => $totalImpuestos,
-            'nota'            => null,
-            'terminos'        => null,
+            'nota'            => $payload['nota'] ?? null,
+            'terminos'        => $payload['terminos'] ?? null,
         ];
 
         return $this->presupuestoRepo->crearConItemsEImpuestos(

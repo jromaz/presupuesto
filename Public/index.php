@@ -334,6 +334,9 @@ $idEditar    = $modoEdicion ? (int)$_GET['editar'] : null;
                             <a href="index.php" class="btn btn-outline-secondary">
                                 <i class="bi bi-plus-circle-dotted me-1"></i> Nuevo
                             </a>
+                            <a href="listar_presupuestos.php" class="btn btn-outline-info">
+    <i class="bi bi-list-ul me-1"></i> Ver todos
+</a>
                         </div>
                     </div>
                 </form>
