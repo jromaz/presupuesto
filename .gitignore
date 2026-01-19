@@ -1,0 +1,45 @@
+touch .gitignore
+```
+
+### Opción 2: Manualmente
+1. Abre tu editor de código (VS Code, Sublime, Notepad++, etc.)
+2. Crea un archivo nuevo
+3. Guárdalo como `.gitignore` (con el punto al inicio) en la raíz de tu proyecto
+
+## Contenido recomendado para tu .gitignore
+
+Copia y pega esto dentro del archivo:
+```
+# Dependencias de Composer
+vendor/
+
+# Archivos de configuración sensibles
+.env
+.env.local
+.env.production
+config.php
+
+# Archivos de logs
+*.log
+logs/
+
+# Archivos del sistema
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Carpetas de cache
+cache/
+tmp/
+temp/
+
+# Archivos de IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Archivos de backup
+*.bak
+*.backup
