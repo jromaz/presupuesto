@@ -179,6 +179,13 @@ $presupuestos = $repo->listar($busqueda);
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
+    // Detectar automáticamente la ruta base del proyecto
+    const currentPath = window.location.pathname;
+    const baseDir = currentPath.substring(0, currentPath.lastIndexOf('/') + 1);
+    const API_BASE = baseDir;
+    
+    console.log('🔧 API_BASE configurado:', API_BASE); // Para debug
+
     // Función para duplicar presupuesto
     document.querySelectorAll('.btn-duplicar').forEach(btn => {
         btn.addEventListener('click', async function() {

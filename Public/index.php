@@ -210,6 +210,24 @@ $idEditar    = $modoEdicion ? (int)$_GET['editar'] : null;
         .badge-mono {
             font-family: "SF Mono", ui-monospace, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
         }
+
+        /* Estilos para carga de imágenes */
+        .item-imagen-preview img {
+            border: 2px solid #e5e7eb;
+            border-radius: 8px;
+            object-fit: cover;
+        }
+
+        .item-imagen-loading {
+            padding: 10px;
+            text-align: center;
+            background: #f8f9fa;
+            border-radius: 6px;
+        }
+
+        .item-remove-image {
+            min-width: 40px;
+        }
     </style>
 </head>
 <body>
@@ -227,7 +245,7 @@ $idEditar    = $modoEdicion ? (int)$_GET['editar'] : null;
         </div>
         <div class="app-header-meta">
             <span class="badge text-bg-light border border-secondary-subtle badge-mono">
-                v1.0 · Presupuestos OF
+                v1.1.0 · Presupuestos OF
             </span>
             <?php if ($modoEdicion && $idEditar): ?>
                 <span class="badge text-bg-warning-subtle text-warning-emphasis">
@@ -335,8 +353,8 @@ $idEditar    = $modoEdicion ? (int)$_GET['editar'] : null;
                                 <i class="bi bi-plus-circle-dotted me-1"></i> Nuevo
                             </a>
                             <a href="listar_presupuestos.php" class="btn btn-outline-info">
-    <i class="bi bi-list-ul me-1"></i> Ver todos
-</a>
+                                <i class="bi bi-list-ul me-1"></i> Ver todos
+                            </a>
                         </div>
                     </div>
                 </form>
@@ -391,8 +409,13 @@ $idEditar    = $modoEdicion ? (int)$_GET['editar'] : null;
 </div>
 
 <script>
-    // Desde Public/index.php, todos los endpoints están en la misma carpeta:
-    const API_BASE = ''; // <-- no ponemos "Public/"
+    // Detectar automáticamente la ruta base del proyecto
+    const currentPath = window.location.pathname;
+    const baseDir = currentPath.substring(0, currentPath.lastIndexOf('/') + 1);
+    const API_BASE = baseDir;
+    
+    // Para debug (puedes comentar después)
+    console.log('🔧 API_BASE configurado:', API_BASE);
 
     const tablaItemsBody      = document.querySelector('#tablaItems tbody');
     const totalSpan           = document.getElementById('totalSpan');
@@ -472,18 +495,47 @@ $idEditar    = $modoEdicion ? (int)$_GET['editar'] : null;
 
                     <div class="item-extra border rounded-3 p-2 bg-light-subtle"
                          style="display:${(data.descripcion || data.imagen_url) ? 'block' : 'none'}; font-size:0.8rem;">
+                        
+                        <!-- Descripción adicional -->
                         <label class="form-label mb-1" style="font-size:0.75rem;">Descripción adicional</label>
                         <textarea
-                            class="form-control form-control-sm mb-1 item-descripcion"
-                            rows="1"
-                            placeholder="Notas complementarias o detalles técnicos"
+                            class="form-control form-control-sm mb-2 item-descripcion"
+                            rows="2"
+                            placeholder="Notas complementarias, especificaciones técnicas, etc."
                         >${(data.descripcion || '')}</textarea>
 
-                        <label class="form-label mb-1" style="font-size:0.75rem;">URL de imagen (opcional)</label>
-                        <input type="text"
-                               class="form-control form-control-sm item-imagen-url"
-                               placeholder="https://ejemplo.com/imagen.jpg"
-                               value="${(data.imagen_url || '')}">
+                        <!-- Subir imagen -->
+                        <label class="form-label mb-1" style="font-size:0.75rem;">Imagen del item</label>
+                        
+                        <div class="d-flex gap-2 mb-2 align-items-start">
+                            <input type="file" 
+                                   class="form-control form-control-sm item-imagen-file" 
+                                   accept="image/*"
+                                   style="flex: 1;">
+                            <button type="button" class="btn btn-sm btn-outline-danger item-remove-image" 
+                                    style="display: ${(data.imagen_url ? 'block' : 'none')};">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </div>
+                        
+                        <!-- Input oculto para guardar la ruta -->
+                        <input type="hidden" class="item-imagen-url" value="${(data.imagen_url || '')}">
+                        
+                        <!-- Preview de imagen -->
+                        <div class="item-imagen-preview" style="display: ${(data.imagen_url ? 'block' : 'none')};">
+                            <img src="${(data.imagen_url || '')}" 
+                                 class="img-thumbnail" 
+                                 style="max-width: 150px; max-height: 150px;">
+                            <div class="text-muted small mt-1">
+                                <i class="bi bi-check-circle text-success"></i> Imagen cargada
+                            </div>
+                        </div>
+                        
+                        <!-- Indicador de carga -->
+                        <div class="item-imagen-loading" style="display: none;">
+                            <div class="spinner-border spinner-border-sm text-primary me-2"></div>
+                            <span class="small text-muted">Subiendo imagen...</span>
+                        </div>
                     </div>
                 </div>
             </td>
@@ -539,6 +591,81 @@ $idEditar    = $modoEdicion ? (int)$_GET['editar'] : null;
             row.remove();
             renumerarFilas();
             recalcularTotal();
+        });
+
+        // ---------- MANEJO DE SUBIDA DE IMAGEN ----------
+        const fileInput = row.querySelector('.item-imagen-file');
+        const imagenUrlInput = row.querySelector('.item-imagen-url');
+        const previewDiv = row.querySelector('.item-imagen-preview');
+        const loadingDiv = row.querySelector('.item-imagen-loading');
+        const removeBtn = row.querySelector('.item-remove-image');
+
+        fileInput.addEventListener('change', async function() {
+            const file = this.files[0];
+            if (!file) return;
+
+            // Validar tipo
+            if (!file.type.startsWith('image/')) {
+                alert('Por favor selecciona una imagen válida');
+                this.value = '';
+                return;
+            }
+
+            // Validar tamaño (5MB)
+            if (file.size > 5 * 1024 * 1024) {
+                alert('La imagen no debe superar 5MB');
+                this.value = '';
+                return;
+            }
+
+            // Mostrar loading
+            previewDiv.style.display = 'none';
+            loadingDiv.style.display = 'block';
+            removeBtn.style.display = 'none';
+
+            try {
+                const formData = new FormData();
+                formData.append('imagen', file);
+
+                const response = await fetch(API_BASE + 'upload_item_image.php', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+
+                if (!result.success) {
+                    throw new Error(result.error || 'Error al subir imagen');
+                }
+
+                // Actualizar URL en input oculto
+                imagenUrlInput.value = result.url;
+
+                // Mostrar preview
+                const img = previewDiv.querySelector('img');
+                img.src = result.url;
+                previewDiv.style.display = 'block';
+                removeBtn.style.display = 'block';
+                loadingDiv.style.display = 'none';
+
+                showToast('Imagen subida correctamente', 'success');
+            } catch (error) {
+                console.error('Error:', error);
+                showToast('Error al subir imagen: ' + error.message, 'error');
+                loadingDiv.style.display = 'none';
+                this.value = '';
+            }
+        });
+
+        // Eliminar imagen
+        removeBtn.addEventListener('click', function() {
+            if (confirm('¿Eliminar la imagen de este item?')) {
+                imagenUrlInput.value = '';
+                fileInput.value = '';
+                previewDiv.style.display = 'none';
+                this.style.display = 'none';
+                showToast('Imagen eliminada', 'info');
+            }
         });
 
         actualizarSubtotal();
